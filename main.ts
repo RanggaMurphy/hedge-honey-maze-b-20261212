@@ -14,12 +14,21 @@ import { buildDossier, type DossierCaps } from './vendor/makefun-game.ts';
 const repoRoot = fileURLToPath(new URL('.', import.meta.url));
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+function tryChmod(path: string, mode: number): void {
+  try {
+    chmodSync(path, mode);
+  } catch {
+    // The grader owns the output root; EPERM there must never crash the hand-in.
+  }
+}
+
 function normalisePermissions(dir: string): void {
-  chmodSync(dir, 0o755);
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) normalisePermissions(path);
-    else if (statSync(path).isFile()) chmodSync(path, 0o644);
+    if (entry.isDirectory()) {
+      tryChmod(path, 0o755);
+      normalisePermissions(path);
+    } else if (statSync(path).isFile()) tryChmod(path, 0o644);
   }
 }
 
